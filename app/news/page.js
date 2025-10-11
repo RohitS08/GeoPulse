@@ -9,6 +9,10 @@ export default function NewsPage() {
   const [error, setError] = useState("");
   const [manualCity, setManualCity] = useState("");
 
+  // Pagination states
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 6;
+
   const fetchNews = async (cityName) => {
     try {
       const newsRes = await fetch("/api/news", {
@@ -35,7 +39,6 @@ export default function NewsPage() {
       try {
         if (!navigator.geolocation) {
           setError("Geolocation not supported. Using fallback...");
-          // Fallback to IP-based location
           const ipRes = await fetch("https://ipapi.co/json/");
           const ipData = await ipRes.json();
           const cityName = ipData.city || "Unknown";
@@ -48,7 +51,6 @@ export default function NewsPage() {
           async (position) => {
             const { latitude, longitude } = position.coords;
 
-            // Reverse geocode
             const geoRes = await fetch(
               `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json`
             );
@@ -65,9 +67,7 @@ export default function NewsPage() {
           },
           async (err) => {
             console.warn(err);
-            setError(
-              "Location access denied or unavailable. Please enter your city."
-            );
+            setError("Location access denied. Please enter your city manually.");
             setLoading(false);
           }
         );
@@ -88,6 +88,16 @@ export default function NewsPage() {
     setLoading(true);
     setError("");
     fetchNews(manualCity);
+  };
+
+  // Pagination Logic
+  const totalPages = Math.ceil(news.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const currentNews = news.slice(startIndex, startIndex + itemsPerPage);
+
+  const handlePageChange = (pageNum) => {
+    setCurrentPage(pageNum);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
@@ -124,8 +134,9 @@ export default function NewsPage() {
         <p className="text-center text-gray-500">No news found for your location.</p>
       )}
 
+      {/* News Grid */}
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {news.map((article, idx) => (
+        {currentNews.map((article, idx) => (
           <div
             key={idx}
             className="bg-white rounded-xl shadow-md hover:shadow-xl transition flex flex-col overflow-hidden"
@@ -140,7 +151,8 @@ export default function NewsPage() {
             <div className="p-6 flex flex-col flex-1">
               <h2 className="text-lg font-semibold mb-2">{article.title}</h2>
               <p className="text-gray-600 mb-4">
-                {article.source.name} - {new Date(article.date).toLocaleDateString()}
+                {article.source.name} -{" "}
+                {new Date(article.date).toLocaleDateString()}
               </p>
               <a
                 href={article.link}
@@ -154,6 +166,41 @@ export default function NewsPage() {
           </div>
         ))}
       </div>
+
+      {/* Pagination Controls */}
+      {news.length > itemsPerPage && (
+        <div className="flex justify-center items-center gap-2 mt-10">
+          <button
+            onClick={() => handlePageChange(currentPage - 1)}
+            disabled={currentPage === 1}
+            className="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300 disabled:opacity-50"
+          >
+            Previous
+          </button>
+
+          {[...Array(totalPages)].map((_, idx) => (
+            <button
+              key={idx}
+              onClick={() => handlePageChange(idx + 1)}
+              className={`px-4 py-2 rounded ${
+                currentPage === idx + 1
+                  ? "bg-blue-600 text-white"
+                  : "bg-gray-200 hover:bg-gray-300"
+              }`}
+            >
+              {idx + 1}
+            </button>
+          ))}
+
+          <button
+            onClick={() => handlePageChange(currentPage + 1)}
+            disabled={currentPage === totalPages}
+            className="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300 disabled:opacity-50"
+          >
+            Next
+          </button>
+        </div>
+      )}
     </div>
   );
 }
